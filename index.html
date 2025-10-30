@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ひらがな五十音チェッカー</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px 0;
+            background-color: #f0f0f0;
+        }
+        .container {
+            width: 95%;
+            max-width: 1200px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        h1, h2 {
+            text-align: center;
+            color: #333;
+        }
+        #gojuon-table-container {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .char-group {
+            flex-shrink: 0;
+        }
+        .char-group h3 {
+            font-size: 1em;
+            color: #555;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #eee;
+            text-align: center;
+        }
+        .vertical-grid {
+            display: grid;
+            grid-auto-flow: column;
+            grid-template-rows: repeat(5, 1fr);
+            gap: 5px;
+            direction: rtl;
+        }
+        .vertical-grid > span, .vertical-grid > div {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 2.2em;
+            height: 2.2em;
+            font-size: 1.2em;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+            border: 1px solid #ddd;
+            transition: all 0.2s;
+        }
+        .vertical-grid div { background: transparent; border: none; }
+        .vertical-grid span.matched {
+            color: white;
+            font-weight: bold;
+            transform: scale(1.05);
+        }
+        .vertical-grid .char-count-badge {
+            position: absolute;
+            top: 0;
+            right: 0;
+            transform: translate(40%, -40%);
+            background-color: #e53935;
+            color: white;
+            border-radius: 50%;
+            width: 1.6em;
+            height: 1.6em;
+            font-size: 0.7em;
+            line-height: 1.6em;
+            text-align: center;
+            font-weight: bold;
+            border: 2px solid white;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.4);
+            z-index: 1;
+        }
+        #input-controls-container {
+            padding: 20px;
+            border-top: 1px solid #eee;
+        }
+        .search-field-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+        .search-field-group input[type="text"] {
+            flex-grow: 1;
+            padding: 10px;
+            font-size: 1.1em;
+            border: 1px solid #ccc;
+            border-left-width: 5px;
+            border-radius: 4px;
+        }
+        button {
+            padding: 10px 15px;
+            border: none;
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background-color 0.2s ease;
+        }
+        .primary-btn { background-color: #007bff; }
+        .primary-btn:hover { background-color: #0056b3; }
+        .delete-btn { background-color: #dc3545; }
+        .delete-btn:hover { background-color: #c82333; }
+        .clear-btn { background-color: #6c757d; }
+        .clear-btn:hover { background-color: #5a6268; }
+        .headings-hidden .char-group h3 { display: none; }
+
+        .options-details {
+            margin: 0 auto 15px;
+            padding: 5px 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            max-width: 400px;
+        }
+        .options-details summary {
+            font-weight: 500;
+            color: #333;
+            cursor: pointer;
+            padding: 5px;
+        }
+        .options-details[open] summary {
+            border-bottom: 1px solid #eee;
+            margin-bottom: 10px;
+        }
+        .options-panel {
+            padding: 10px 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>ひらがな五十音チェッカー</h1>
+        <div id="gojuon-table-container"></div>
+        <div id="input-controls-container">
+            <h2>入力欄</h2>
+            <div style="margin-bottom: 15px; text-align: center;">
+                <button onclick="openPopout()" class="primary-btn">ポップアウト表示</button>
+            </div>
+    <details class="options-details">
+        <summary>表示オプション</summary>
+        <div class="options-panel">
+            <div style="margin-bottom: 15px; text-align: center;">
+                <input type="checkbox" id="hide-headings-checkbox" style="vertical-align: middle;">
+                <label for="hide-headings-checkbox" style="vertical-align: middle;">見出しを隠す</label>
+            </div>
+            <div style="margin-bottom: 15px; text-align: center;">
+                <input type="checkbox" id="use-single-color-checkbox" style="vertical-align: middle;">
+                <label for="use-single-color-checkbox" style="vertical-align: middle;">マッチした文字を単色で表示</label>
+            </div>
+            <div style="margin-bottom: 15px; text-align: center;">
+                <input type="checkbox" id="treat-dakuon-handakuon-as-seion-checkbox" style="vertical-align: middle;">
+                <label for="treat-dakuon-handakuon-as-seion-checkbox" style="vertical-align: middle;">濁音・半濁音を清音として扱う</label>
+            </div>
+            <div style="margin-bottom: 15px; text-align: center;">
+                <input type="checkbox" id="treat-yoon-as-seion-checkbox" style="vertical-align: middle;">
+                <label for="treat-yoon-as-seion-checkbox" style="vertical-align: middle;">拗音を清音として扱う</label>
+            </div>
+            <div style="margin-bottom: 15px; text-align: center;">
+                <input type="checkbox" id="treat-chouon-as-boin-checkbox" style="vertical-align: middle;">
+                <label for="treat-chouon-as-boin-checkbox" style="vertical-align: middle;">長音を1文字前の母音として扱う</label>
+            </div>
+            <div style="margin-bottom: 15px; text-align: center;">
+                <input type="checkbox" id="hide-badge-checkbox" style="vertical-align: middle;">
+                <label for="hide-badge-checkbox" style="vertical-align: middle;">重複時のバッジを非表示</label>
+            </div>
+        </div>
+    </details>
+            <div id="search-fields-container"></div>
+            <button id="add-word-button" class="primary-btn">言葉を追加</button>
+        </div>
+    </div>
+
+    <script>
+        const HIGHLIGHT_COLORS = ['#ff6b6b', '#4d94ff', '#51cf66', '#ffc078', '#be95ff', '#74c0fc', '#fcc2d7'];
+        const SINGLE_HIGHLIGHT_COLOR = '#ff6b6b';
+        const GOJUON_STRUCTURE = {
+            '清音': 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもや_ゆ_よらりるれろわ___をん____',
+            '濁音': 'がぎぐげござじずぜぞだぢづでどばびぶべぼ',
+            '半濁音': 'ぱぴぷぺぽ',
+            '拗音・他': 'ぁぃぅぇぉゃゅょっ',
+            '長音符': 'ー'
+        };
+        const CHAR_MAP = {
+            'が': 'か', 'ぎ': 'き', 'ぐ': 'く', 'げ': 'け', 'ご': 'こ',
+            'ざ': 'さ', 'じ': 'し', 'ず': 'す', 'ぜ': 'せ', 'ぞ': 'そ',
+            'だ': 'た', 'ぢ': 'ち', 'づ': 'つ', 'で': 'て', 'ど': 'と',
+            'ば': 'は', 'び': 'ひ', 'ぶ': 'ふ', 'べ': 'へ', 'ぼ': 'ほ',
+            'ぱ': 'は', 'ぴ': 'ひ', 'ぷ': 'ふ', 'ぺ': 'へ', 'ぽ': 'ほ',
+            'ぁ': 'あ', 'ぃ': 'い', 'ぅ': 'う', 'ぇ': 'え', 'ぉ': 'お',
+                        'ゃ': 'や', 'ゅ': 'ゆ', 'ょ': 'よ',
+                        'っ': 'つ'
+                    };
+
+        const VOWEL_MAP = {
+            'あ': 'あ', 'か': 'あ', 'さ': 'あ', 'た': 'あ', 'な': 'あ', 'は': 'あ', 'ま': 'あ', 'や': 'あ', 'ら': 'あ', 'わ': 'あ', 'が': 'あ', 'ざ': 'あ', 'だ': 'あ', 'ば': 'あ', 'ぱ': 'あ', 'ぁ': 'あ', 'ゃ': 'あ',
+            'い': 'い', 'き': 'い', 'し': 'い', 'ち': 'い', 'に': 'い', 'ひ': 'い', 'み': 'い', 'り': 'い', 'ゐ': 'い', 'ぎ': 'い', 'じ': 'い', 'ぢ': 'い', 'び': 'い', 'ぴ': 'い', 'ぃ': 'い',
+            'う': 'う', 'く': 'う', 'す': 'う', 'つ': 'う', 'ぬ': 'う', 'ふ': 'う', 'む': 'う', 'ゆ': 'う', 'る': 'う', 'ぐ': 'う', 'ず': 'う', 'づ': 'う', 'ぶ': 'う', 'ぷ': 'う', 'ぅ': 'う', 'ゅ': 'う', 'っ': 'う',
+            'え': 'え', 'け': 'え', 'せ': 'え', 'て': 'え', 'ね': 'え', 'へ': 'え', 'め': 'え', 'れ': 'え', 'ゑ': 'え', 'げ': 'え', 'ぜ': 'え', 'で': 'え', 'べ': 'え', 'ぺ': 'え', 'ぇ': 'え',
+            'お': 'お', 'こ': 'お', 'そ': 'お', 'と': 'お', 'の': 'お', 'ほ': 'お', 'も': 'お', 'よ': 'お', 'ろ': 'お', 'を': 'お', 'ご': 'お', 'ぞ': 'お', 'ど': 'お', 'ぼ': 'お', 'ぽ': 'お', 'ぉ': 'お', 'ょ': 'お'
+        };
+        const getVowel = (char) => VOWEL_MAP[char];
+
+        let popoutWindow = null;
+        let currentOptimalSizes = {}; // Store optimal sizes
+
+        // Helper function to calculate optimal sizes based on visible groups
+        function calculateOptimalSizes() {
+            const visibleGroups = Array.from(document.querySelectorAll('#gojuon-table-container .char-group'))
+                                    .filter(group => group.style.display !== 'none').length;
+            
+            let charWidth, charHeight, fontSizeChar, fontSizeH3, fontSizeBadge, badgeSize;
+
+            // Base values for 5 groups (max)
+            let baseCharWidth = 4.3; // vw
+            let baseCharHeight = 15.5; // vh (adjusted for 5 rows)
+            let baseFontSizeChar = 2.7; // vw
+            let baseFontSizeH3 = 1.1; // vw
+            let baseFontSizeBadge = 1.5; // vw
+            let baseBadgeSize = 4.0; // vh
+
+            // Adjust multipliers based on number of visible groups
+            let multiplier = 1;
+            if (visibleGroups === 4) multiplier = 1.1;
+            else if (visibleGroups === 3) multiplier = 1.25;
+            else if (visibleGroups === 2) multiplier = 1.5;
+            else if (visibleGroups === 1) multiplier = 2.0;
+
+            charWidth = baseCharWidth * multiplier;
+            charHeight = baseCharHeight * multiplier;
+            fontSizeChar = baseFontSizeChar * multiplier;
+            fontSizeH3 = baseFontSizeH3 * multiplier;
+            fontSizeBadge = baseFontSizeBadge * multiplier;
+            badgeSize = baseBadgeSize * multiplier;
+
+            // Ensure sizes don't get excessively large or small
+            charWidth = Math.min(charWidth, 7.4); // Max char width
+            charHeight = Math.min(charHeight, 16.0); // Max char height
+            fontSizeChar = Math.min(fontSizeChar, 2.5); // Max char font size
+            fontSizeH3 = Math.min(fontSizeH3, 2.0); // Max h3 font size
+            fontSizeBadge = Math.min(fontSizeBadge, 1.5); // Max badge font size
+            badgeSize = Math.min(badgeSize, 5.0); // Max badge size
+
+            return {
+                charWidth: charWidth.toFixed(2),
+                charHeight: charHeight.toFixed(2),
+                fontSizeChar: fontSizeChar.toFixed(2),
+                fontSizeH3: fontSizeH3.toFixed(2),
+                fontSizeBadge: fontSizeBadge.toFixed(2),
+                badgeSize: badgeSize.toFixed(2)
+            };
+        }
+
+        function createGojuonTable() {
+            const container = document.getElementById('gojuon-table-container');
+            container.innerHTML = '';
+            const orderedTitles = ['長音符', '拗音・他', '半濁音', '濁音', '清音'];
+
+            orderedTitles.forEach(title => {
+                const chars = GOJUON_STRUCTURE[title];
+                const group = document.createElement('div');
+                group.className = 'char-group';
+                group.id = `char-group-${title}`;
+                const h3 = document.createElement('h3');
+                h3.textContent = title;
+                const grid = document.createElement('div');
+                grid.className = 'vertical-grid';
+                grid.id = `grid-${title}`;
+                for (const char of chars) {
+                    if (char === '_') {
+                        grid.appendChild(document.createElement('div'));
+                    } else {
+                        const span = document.createElement('span');
+                        span.textContent = char;
+                        span.dataset.char = char;
+                        grid.appendChild(span);
+                    }
+                }
+                group.appendChild(h3);
+                group.appendChild(grid);
+                container.appendChild(group);
+            });
+        }
+
+        function updateAllHighlights() {
+            const treatDakuonHandakuonAsSeion = document.getElementById('treat-dakuon-handakuon-as-seion-checkbox').checked;
+            const treatYoonAsSeion = document.getElementById('treat-yoon-as-seion-checkbox').checked;
+            const treatChouonAsBoin = document.getElementById('treat-chouon-as-boin-checkbox').checked;
+            const useSingleColor = document.getElementById('use-single-color-checkbox').checked;
+            const hideBadge = document.getElementById('hide-badge-checkbox').checked;
+
+            const charCounts = new Map();
+            const highlightMap = new Map();
+            const searchGroups = document.getElementById('search-fields-container').querySelectorAll('.search-field-group');
+
+            // Helper function to map character based on checkbox states
+            const getMappedChar = (char) => {
+                // Check if char is Dakuon/Handakuon
+                if (GOJUON_STRUCTURE['濁音'].includes(char) || GOJUON_STRUCTURE['半濁音'].includes(char)) {
+                    return treatDakuonHandakuonAsSeion ? (CHAR_MAP[char] || char) : char;
+                }
+                // Check if char is Yoon
+                if (GOJUON_STRUCTURE['拗音・他'].includes(char)) {
+                    return treatYoonAsSeion ? (CHAR_MAP[char] || char) : char;
+                }
+                return char;
+            };
+
+            const processText = (text) => {
+                const chars = text.split('');
+                if (!treatChouonAsBoin) {
+                    return chars.map(char => getMappedChar(char));
+                }
+
+                const result = [];
+                for (let i = 0; i < chars.length; i++) {
+                    let char = chars[i];
+                    if (char === 'ー' && i > 0) {
+                        const prevChar = chars[i - 1];
+                        const vowel = getVowel(prevChar);
+                        if (vowel) {
+                            result.push(getMappedChar(vowel));
+                        } else {
+                            result.push(getMappedChar(char));
+                        }
+                    } else {
+                        result.push(getMappedChar(char));
+                    }
+                }
+                return result;
+            };
+
+            let allInputText = '';
+            searchGroups.forEach(group => {
+                allInputText += group.querySelector('input[type="text"]').value;
+            });
+
+            const processedChars = processText(allInputText);
+            processedChars.forEach(char => charCounts.set(char, (charCounts.get(char) || 0) + 1));
+
+            const allUniqueChars = new Set();
+            searchGroups.forEach((group) => {
+                const input = group.querySelector('input[type="text"]').value;
+                const uniqueChars = new Set(processText(input));
+                if (useSingleColor) {
+                    uniqueChars.forEach(char => allUniqueChars.add(char));
+                } else {
+                    const color = group.dataset.color;
+                    uniqueChars.forEach(char => highlightMap.set(char, color));
+                }
+            });
+
+            if (useSingleColor) {
+                allUniqueChars.forEach(char => highlightMap.set(char, SINGLE_HIGHLIGHT_COLOR));
+            }
+
+            document.querySelectorAll('#gojuon-table-container span[data-char]').forEach(span => {
+                const char = span.dataset.char;
+                const existingBadge = span.querySelector('.char-count-badge');
+                if (existingBadge) existingBadge.remove();
+
+                if (highlightMap.has(char)) {
+                    span.classList.add('matched');
+                    span.style.backgroundColor = highlightMap.get(char);
+                } else {
+                    span.classList.remove('matched');
+                    span.style.backgroundColor = '';
+                }
+
+                const count = charCounts.get(char) || 0;
+                if (count > 1 && !hideBadge) {
+                    const badge = document.createElement('div');
+                    badge.className = 'char-count-badge';
+                    badge.textContent = count;
+                    span.appendChild(badge);
+                }
+            });
+            updatePopout();
+        }
+
+        function updateGroupVisibility() {
+            const treatDakuonHandakuonAsSeion = document.getElementById('treat-dakuon-handakuon-as-seion-checkbox').checked;
+            const treatYoonAsSeion = document.getElementById('treat-yoon-as-seion-checkbox').checked;
+            const treatChouonAsBoin = document.getElementById('treat-chouon-as-boin-checkbox').checked;
+
+            const dakuonHandakuonGroups = ['濁音', '半濁音'];
+            const yoonGroup = '拗音・他';
+            const chouonGroup = '長音符';
+
+            dakuonHandakuonGroups.forEach(title => {
+                const group = document.getElementById(`char-group-${title}`);
+                if (group) {
+                    group.style.display = treatDakuonHandakuonAsSeion ? 'none' : 'block';
+                }
+            });
+
+            const yoonElement = document.getElementById(`char-group-${yoonGroup}`);
+            if (yoonElement) {
+                yoonElement.style.display = treatYoonAsSeion ? 'none' : 'block';
+            }
+
+            const chouonElement = document.getElementById(`char-group-${chouonGroup}`);
+            if (chouonElement) {
+                chouonElement.style.display = treatChouonAsBoin ? 'none' : 'block';
+            }
+
+            updateAllHighlights();
+        }
+
+        function toggleHeadings() {
+            const hideHeadings = document.getElementById('hide-headings-checkbox').checked;
+            const container = document.getElementById('gojuon-table-container');
+            if (container) {
+                container.classList.toggle('headings-hidden', hideHeadings);
+            }
+            if (popoutWindow && !popoutWindow.closed) {
+                const popoutContainer = popoutWindow.document.getElementById('popout-container');
+                if (popoutContainer) {
+                    popoutContainer.classList.toggle('headings-hidden', hideHeadings);
+                }
+            }
+        }
+
+        function addSearchField() {
+            const container = document.getElementById('search-fields-container');
+            const groupIndex = container.children.length;
+            const color = HIGHLIGHT_COLORS[groupIndex % HIGHLIGHT_COLORS.length];
+            const group = document.createElement('div');
+            group.className = 'search-field-group';
+            group.dataset.color = color;
+            
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = `言葉 ${groupIndex + 1}`;
+            input.style.borderColor = color;
+            input.addEventListener('input', updateAllHighlights);
+            input.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter' && input.value.trim() !== '') {
+                    event.preventDefault();
+                    addSearchField();
+                }
+            });
+            
+            const clearBtn = document.createElement('button');
+            clearBtn.textContent = 'クリア';
+            clearBtn.className = 'clear-btn';
+            clearBtn.onclick = () => {
+                input.value = '';
+                updateAllHighlights();
+                input.focus();
+            };
+
+            const removeBtn = document.createElement('button');
+            removeBtn.textContent = '削除';
+            removeBtn.className = 'delete-btn';
+            removeBtn.onclick = () => { group.remove(); updateAllHighlights(); };
+
+            group.appendChild(input);
+            group.appendChild(clearBtn);
+            group.appendChild(removeBtn);
+            container.appendChild(group);
+            input.focus();
+        }
+
+        function openPopout() {
+            if (popoutWindow && !popoutWindow.closed) {
+                popoutWindow.focus();
+                return;
+            }
+            popoutWindow = window.open('', 'GojuonPopout', 'width=1280,height=720');
+            if (!popoutWindow) return alert('ポップアップがブロックされました。');
+
+            const doc = popoutWindow.document;
+            doc.title = '五十音表 (共有用)';
+            doc.body.innerHTML = ''; // Clear previous content
+
+            // Create a style element for dynamic updates
+            const styleElement = doc.createElement('style');
+            styleElement.id = 'popout-dynamic-styles';
+            doc.head.appendChild(styleElement);
+
+            const mainContainer = document.getElementById('gojuon-table-container');
+            const popoutContainer = mainContainer.cloneNode(true); // Deep clone the structure
+            popoutContainer.id = 'popout-container';
+
+            const hideHeadings = document.getElementById('hide-headings-checkbox').checked;
+            if (hideHeadings) {
+                popoutContainer.classList.add('headings-hidden');
+            }
+
+            doc.body.appendChild(popoutContainer);
+            
+            updatePopout(); // Initial sync and style application
+        }
+
+        function updatePopout() {
+            if (!popoutWindow || popoutWindow.closed) return;
+
+            const popoutDoc = popoutWindow.document;
+            const mainSpans = document.querySelectorAll('#gojuon-table-container span[data-char]');
+            const popoutSpans = popoutDoc.querySelectorAll('#popout-container span[data-char]');
+            
+            if (popoutSpans.length === 0) return; // Don't run if popout DOM isn't ready
+
+            const popoutSpanMap = new Map();
+            popoutSpans.forEach(ps => popoutSpanMap.set(ps.dataset.char, ps));
+
+            // Sync state from main window to popout window
+            mainSpans.forEach(mainSpan => {
+                const char = mainSpan.dataset.char;
+                const popoutSpan = popoutSpanMap.get(char);
+                if (popoutSpan) {
+                    popoutSpan.style.backgroundColor = mainSpan.style.backgroundColor;
+                    popoutSpan.className = mainSpan.className;
+                    
+                    // Sync badge
+                    const mainBadge = mainSpan.querySelector('.char-count-badge');
+                    let popoutBadge = popoutSpan.querySelector('.char-count-badge');
+                    if (mainBadge) {
+                        if (!popoutBadge) {
+                            popoutBadge = document.createElement('div');
+                            popoutBadge.className = 'char-count-badge';
+                            popoutSpan.appendChild(popoutBadge);
+                        }
+                        popoutBadge.textContent = mainBadge.textContent;
+                    } else if (popoutBadge) {
+                        popoutBadge.remove();
+                    }
+                }
+            });
+            
+            // Recalculate and apply dynamic sizes
+            currentOptimalSizes = calculateOptimalSizes();
+            const dynamicStyleElement = popoutDoc.getElementById('popout-dynamic-styles');
+            if (dynamicStyleElement) {
+                dynamicStyleElement.innerHTML = `
+                    :root { --bg-color: #f0f0f0; --container-bg: white; --text-color: #333; --border-color: #ddd; --input-bg: #f9f9f9; }
+                    html, body { height: 100%; margin: 0; padding: 0; background-color: var(--bg-color); font-family: 'Segoe UI', 'Meiryo', sans-serif; overflow: hidden; }
+                    body { display: flex; justify-content: center; align-items: center; padding: 1rem; box-sizing: border-box; }
+                    #popout-container { display: flex; gap: 0.3vw; justify-content: center; align-items: center; width: 100%; height: 100%; aspect-ratio: 16 / 9; background: var(--container-bg); border-radius: 12px; padding: 0.5vw; box-sizing: border-box; }
+                    .char-group { display: flex; flex-direction: column; gap: 0.5vw; flex-shrink: 0; }
+                    .char-group h3 { font-size: ${currentOptimalSizes.fontSizeH3}vw; color: #555; margin: 0; text-align: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.25rem; }
+                    .headings-hidden .char-group h3 { display: none; }
+                    .vertical-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, 1fr); gap: 0.1vw; direction: rtl; }
+                    .vertical-grid > span, .vertical-grid > div { position: relative; display: flex; justify-content: center; align-items: center; font-size: ${currentOptimalSizes.fontSizeChar}vw; font-weight: 500; width: ${currentOptimalSizes.charWidth}vw; height: ${currentOptimalSizes.charHeight}vh; border-radius: 6px; background-color: var(--input-bg); border: 1px solid var(--border-color); color: var(--text-color); transition: background-color 0.2s, color 0.2s; padding: 0.1vw 0.1vw; }
+                    .vertical-grid > div { background: transparent; border: none; }
+                    .vertical-grid span.matched { color: white; font-weight: bold; }
+                    .char-count-badge { position: absolute; top: 0; right: 0; transform: translate(40%, -40%); background-color: #e53935; color: white; border-radius: 50%; width: ${currentOptimalSizes.badgeSize}vh; height: ${currentOptimalSizes.badgeSize}vh; font-size: ${currentOptimalSizes.fontSizeBadge}vw; line-height: ${currentOptimalSizes.badgeSize}vh; text-align: center; font-weight: bold; border: 2px solid var(--container-bg); z-index: 1; }
+                `;
+            }
+            
+            // Sync visibility based on checkbox states
+            const treatDakuonHandakuonAsSeion = document.getElementById('treat-dakuon-handakuon-as-seion-checkbox').checked;
+            const treatYoonAsSeion = document.getElementById('treat-yoon-as-seion-checkbox').checked;
+            const treatChouonAsBoin = document.getElementById('treat-chouon-as-boin-checkbox').checked;
+
+            const dakuonHandakuonGroups = ['濁音', '半濁音'];
+            const yoonGroup = '拗音・他';
+            const chouonGroup = '長音符';
+
+            dakuonHandakuonGroups.forEach(title => {
+                const group = popoutDoc.getElementById(`char-group-${title}`);
+                if (group) {
+                    group.style.display = treatDakuonHandakuonAsSeion ? 'none' : 'flex';
+                }
+            });
+
+            const yoonElement = popoutDoc.getElementById(`char-group-${yoonGroup}`);
+            if (yoonElement) {
+                yoonElement.style.display = treatYoonAsSeion ? 'none' : 'flex';
+            }
+
+            const chouonElement = popoutDoc.getElementById(`char-group-${chouonGroup}`);
+            if (chouonElement) {
+                chouonElement.style.display = treatChouonAsBoin ? 'none' : 'flex';
+            }
+        }
+
+        // --- Init --- 
+        document.addEventListener('DOMContentLoaded', () => {
+            createGojuonTable();
+            document.getElementById('add-word-button').addEventListener('click', addSearchField);
+            document.getElementById('hide-headings-checkbox').addEventListener('change', toggleHeadings);
+            document.getElementById('use-single-color-checkbox').addEventListener('change', updateAllHighlights);
+            document.getElementById('hide-badge-checkbox').addEventListener('change', updateAllHighlights);
+            document.getElementById('treat-dakuon-handakuon-as-seion-checkbox').addEventListener('change', updateGroupVisibility);
+            document.getElementById('treat-yoon-as-seion-checkbox').addEventListener('change', updateGroupVisibility);
+            document.getElementById('treat-chouon-as-boin-checkbox').addEventListener('change', updateGroupVisibility);
+            addSearchField();
+            updateGroupVisibility();
+        });
+
+    </script>
+</body>
+</html>
